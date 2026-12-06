@@ -127,14 +127,14 @@ class MockErpConnector:
                 "status": "Finished",
                 "restart_count": restarts,
             }
-            message = f"Mock ERP job {job_key} restarted and completed (run #{restarts})."
+            message = f"Sandbox ERP job {job_key} restarted and completed (run #{restarts})."
             details.update(obj.state)
         elif action.action_type == "reprocess_idoc":
             idoc_key = str(action.params.get("idoc_no") or f"IDOC-{action.incident_id:06d}")
             obj = self._get_or_init_object("idoc", idoc_key, {"idoc_no": idoc_key, "status": "51"})
             count = int(obj.state.get("reprocess_count", 0)) + 1
             obj.state = {**obj.state, "status": "53", "reprocess_count": count}
-            message = f"Mock ERP IDoc {idoc_key} reprocessed to status 53."
+            message = f"Sandbox ERP IDoc {idoc_key} reprocessed to status 53."
             details.update(obj.state)
         elif action.action_type == "grant_authorization":
             user_key = str(action.params.get("user_id") or f"user_{action.incident_id}")
@@ -148,7 +148,7 @@ class MockErpConnector:
             if role not in roles:
                 roles.append(role)
             obj.state = {**obj.state, "roles": roles}
-            message = f"Mock ERP role {role} granted to {user_key}."
+            message = f"Sandbox ERP role {role} granted to {user_key}."
             details.update(obj.state)
         elif action.action_type == "change_posting_period":
             period_key = str(action.params.get("company_code") or "1000")
@@ -159,7 +159,7 @@ class MockErpConnector:
             )
             updates = int(obj.state.get("update_count", 0)) + 1
             obj.state = {**obj.state, "status": "temporarily_open", "update_count": updates}
-            message = f"Mock ERP posting period opened for company code {period_key}."
+            message = f"Sandbox ERP posting period opened for company code {period_key}."
             details.update(obj.state)
         else:
             message = f"Recorded communication action '{action.action_type}'."

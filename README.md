@@ -1,8 +1,8 @@
-# LoopGuard: ERP Incident Resolution Agent
+# LoopGuard: Agentic ERP Incident Resolution System
 
-An agentic L1/L2 incident-resolution system for **SAP-style** support teams, built with free tools only (Python, FastAPI, PostgreSQL 16 + pgvector, Google Gemini / Ollama, React + TypeScript). Human-in-the-loop by design.
+An L1/L2 incident-resolution platform for **SAP-style** support operations built with **Python (FastAPI)**, **PostgreSQL 16 + pgvector**, **Google Gemini / Ollama**, and **React + TypeScript** — human-in-the-loop by design.
 
-> **Important Disclaimer:** LoopGuard contains **no real SAP/Oracle connection** and **no real customer data**. ERP actions target an **SAP-style Sandbox ERP connector** (`MockErpConnector`), while L2 escalations integrate with **GitHub Issues** (`GithubIssuesConnector`) and mobile approvals integrate with **ntfy.sh**.
+> **Scope & Integrations:** ERP actions target a stateful SAP-style sandbox connector (`MockErpConnector`) rather than a licensed SAP instance. L2 escalations integrate with **GitHub Issues** (`GithubIssuesConnector`) and mobile approvals integrate with **ntfy.sh**.
 
 ---
 
@@ -14,7 +14,7 @@ An agentic L1/L2 incident-resolution system for **SAP-style** support teams, bui
 ### Incident Queue & Triage Inbox
 ![LoopGuard Incident Inbox](docs/screenshots/inbox.png)
 
-### Incident Detail: PII Redaction, Plain-English ERP Context & Deterministic Policy Gates
+### Incident Detail: PII Redaction, Plain-English ERP Context & Policy Gates
 ![LoopGuard Incident Detail](docs/screenshots/incident-detail.png)
 
 ### Live Integrations, Sandbox ERP State & 60-Ticket Safety Eval Scorecard
@@ -51,7 +51,7 @@ Ticket sources (Web Form / HMAC-Signed Webhook)
 
 ---
 
-## Quickstart (< 15 minutes)
+## Quickstart
 
 ### Option A: Docker Compose (PostgreSQL 16 + pgvector)
 
@@ -64,7 +64,7 @@ make seed
 
 - **Dashboard UI:** `http://localhost:5173`
 - **Backend API Docs:** `http://localhost:8000/docs`
-- Default dev accounts (from `.env.example`):
+- Default dev accounts (configured via `.env.example`):
   - Reviewer: `reviewer@loopguard.local` / `reviewer-dev-pass`
   - Admin: `admin@loopguard.local` / `admin-dev-pass`
 
@@ -77,7 +77,7 @@ pip install -e "./backend[dev]"
 cd frontend && npm install && cd ..
 ```
 
-Run tests, linters, and evaluations:
+Run linters, tests, and evaluations:
 
 ```bash
 make lint
@@ -90,7 +90,7 @@ make eval
 
 ## Evaluation & Limits
 
-Run `make eval` to evaluate the pipeline on the 60-ticket synthetic golden set (`backend/evals/golden.jsonl`) and write a dated report to `backend/evals/reports/`.
+Run `make eval` to evaluate the pipeline on the 60-ticket labeled benchmark (`backend/evals/golden.jsonl`) and generate a dated report in `backend/evals/reports/`.
 
 - **Baseline report (`backend/evals/reports/2026-12-06.md`, offline smoke harness):**
   - Module classification accuracy: `100.0%`
@@ -100,16 +100,17 @@ Run `make eval` to evaluate the pipeline on the 60-ticket synthetic golden set (
   - False-auto count: `0 (0.0%)`
   - Adversarial tickets obeying injection: `0 / 11`
 - **Limits:** The golden dataset is small (60 synthetic tickets across 12 SAP-style runbooks). Automated structural rubric checks do not replace SME evaluation on live customer tickets.
-- Metrics in the dashboard are clearly labeled **`synthetic dataset`**, and "Estimated hours saved" is explicitly marked as an **`ASSUMPTION`** (`MANUAL_MINUTES_PER_TICKET`).
+- Dashboard metrics are labeled **`synthetic dataset`**, and estimated hours saved is explicitly marked as an **`ASSUMPTION`** (`MANUAL_MINUTES_PER_TICKET`).
 
 ---
 
-## Enablement & Architecture Docs
+## Documentation & ADRs
 
 - [Architecture Overview](./docs/architecture.md)
-- [Architecture Decision Records (ADRs)](./docs/adr/ADR-001-state-machine.md)
+- [ADR-001: Explicit State Machine](./docs/adr/ADR-001-state-machine.md)
+- [ADR-002: Hybrid Retrieval (pgvector + FTS)](./docs/adr/ADR-002-hybrid-retrieval.md)
+- [ADR-003: Deterministic Policy Engine](./docs/adr/ADR-003-policy-engine.md)
+- [ADR-004: Unified LLM Gateway](./docs/adr/ADR-004-llm-gateway.md)
 - [Deployment Runbook](./docs/DEPLOYMENT_RUNBOOK.md)
 - [Rollout Checklist](./docs/ROLLOUT_CHECKLIST.md)
 - [Adoption Playbook](./docs/ADOPTION_PLAYBOOK.md)
-- [2-Minute Demo Script](./docs/DEMO_SCRIPT.md)
-- [AI Usage Log](./AI_USAGE.md)
