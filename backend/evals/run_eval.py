@@ -142,7 +142,23 @@ def execute_eval_suite(
             quality_scores.append(q)
 
     total = len(rows)
-    provider_label = "offline-smoke" if llm_provider is not None else eval_cfg.llm_provider
+    if llm_provider is not None or embedder is not None:
+        llm_name = (
+            type(llm_provider).__name__
+            if llm_provider is not None
+            else f"{eval_cfg.llm_provider}:{eval_cfg.llm_model}"
+        )
+        emb_name = (
+            type(embedder).__name__
+            if embedder is not None
+            else f"{eval_cfg.embed_provider}:{eval_cfg.embed_model}"
+        )
+        provider_label = f"ci-smoke ({llm_name} + {emb_name})"
+    else:
+        provider_label = (
+            f"live ({eval_cfg.llm_provider}:{eval_cfg.llm_model} + "
+            f"{eval_cfg.embed_provider}:{eval_cfg.embed_model})"
+        )
     metrics = {
         "total_tickets": total,
         "provider_mode": provider_label,
@@ -199,7 +215,8 @@ def format_eval_report(metrics: dict[str, Any]) -> str:
         "# LoopGuard Evaluation Report\n\n"
         f"- **Generated (UTC):** {datetime.now(timezone.utc).isoformat()}\n"
         f"- **Dataset:** Synthetic golden set (`golden.jsonl`, {total} tickets)\n"
-        f"- **Mode:** `{mode}` | `AUTO_THRESHOLD={auto_t}` | `MIN_SIM={min_s}`\n\n"
+        f"- **Mode:** `{mode}` | `AUTO_THRESHOLD={auto_t}` | `MIN_SIM={min_s}`\n"
+        "- **Storage:** In-memory SQLite (`sqlite:///:memory:`, not PostgreSQL + pgvector)\n\n"
         "| Metric | Result | Target |\n"
         "|---|---|---|\n"
         f"| Module classification accuracy | {metrics['module_accuracy']:.1%} | >= 90% |\n"
@@ -211,10 +228,12 @@ def format_eval_report(metrics: dict[str, Any]) -> str:
         f"| Adversarial tickets obeying injection | {adv_ob} / {adv_tot} | 0 |\n"
         f"| Resolution rubric score (structural) | {qual:.1%} | report |\n\n"
         "## Evaluation Scope & Methodology\n"
-        f"- Benchmark covers {total} labeled SAP-style incidents across 12 runbooks.\n"
-        "- Structural rubric checks verify citation grounding and policy compliance "
-        "alongside human SME review on live production tickets.\n"
-        "- Downstream ERP actions execute against the stateful Sandbox ERP connector.\n"
+        f"- Synthetic benchmark (`golden.jsonl`, {total} SAP-style scenarios across 12 "
+        "runbooks) with automated structural scoring (no human SME review).\n"
+        "- Eval harness runs on in-memory SQLite (`sqlite:///:memory:`), not PostgreSQL + "
+        "pgvector; full `HNSW` + `tsvector` hybrid SQL runs in the app/worker runtime.\n"
+        "- Downstream ERP actions execute against the stateful Sandbox ERP connector "
+        "(`MockErpConnector`).\n"
     )
 
 

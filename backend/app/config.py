@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -47,8 +47,8 @@ class Settings(BaseSettings):
     embed_model: str = Field(default="gemini-embedding-001", alias="EMBED_MODEL")
     embed_dim: int = Field(default=768, alias="EMBED_DIM")
 
-    auto_threshold: float = Field(default=0.70, alias="AUTO_THRESHOLD")
-    min_sim: float = Field(default=0.45, alias="MIN_SIM")
+    auto_threshold: float = Field(default=0.80, alias="AUTO_THRESHOLD")
+    min_sim: float = Field(default=0.55, alias="MIN_SIM")
     manual_minutes_per_ticket: int = Field(default=12, alias="MANUAL_MINUTES_PER_TICKET")
 
     approval_token_secret: str = Field(
@@ -87,6 +87,41 @@ class Settings(BaseSettings):
     worker_poll_interval_s: float = Field(default=1.5, alias="WORKER_POLL_INTERVAL_S")
     job_max_attempts: int = Field(default=5, alias="JOB_MAX_ATTEMPTS")
     embedded_worker: bool = Field(default=False, alias="EMBEDDED_WORKER")
+
+    @model_validator(mode="after")
+    def _reject_default_secrets_in_production(self) -> Settings:
+        if self.app_env.strip().lower() in ("production", "prod"):
+            insecure: dict[str, tuple[str, set[str]]] = {
+                "jwt_secret": (
+                    "JWT_SECRET",
+                    {
+                        "",
+                        "dev-only-jwt-secret-change-me-32chars",
+                        "change-me-in-dev-use-32-plus-chars",
+                    },
+                ),
+                "webhook_secret": (
+                    "WEBHOOK_SECRET",
+                    {"", "dev-only-webhook-secret", "change-me-webhook-secret"},
+                ),
+                "approval_token_secret": (
+                    "APPROVAL_TOKEN_SECRET",
+                    {"", "dev-only-approval-secret-change-me", "change-me-approval-secret"},
+                ),
+                "seed_admin_password": ("SEED_ADMIN_PASSWORD", {"", "admin-dev-pass"}),
+                "seed_reviewer_password": ("SEED_REVIEWER_PASSWORD", {"", "reviewer-dev-pass"}),
+            }
+            bad = [
+                env_name
+                for attr, (env_name, defaults) in insecure.items()
+                if getattr(self, attr) in defaults
+            ]
+            if bad:
+                raise ValueError(
+                    "Refusing to start with APP_ENV=production using default/empty secrets: "
+                    + ", ".join(bad)
+                )
+        return self
 
     @property
     def cors_origins_list(self) -> list[str]:

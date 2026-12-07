@@ -20,6 +20,8 @@ It triages incoming incidents, retrieves cited runbooks via hybrid search, enfor
 
 ## Platform Showcase
 
+> **Capture Note:** These screenshots were captured against a local seeded showcase instance using deterministic pipeline fakes (`FakeTestLLMProvider` / hash embeddings, hence sub-10ms trace timings and ~0.32 similarity values) to illustrate the full UI workflow without live external API calls.
+
 ### Enterprise Console & Execution Pipeline
 ![LoopGuard Login Console](docs/screenshots/login.png)
 
@@ -100,16 +102,18 @@ make eval
 
 ## Evaluation & Benchmark Methodology
 
-Run `make eval` to benchmark the end-to-end pipeline against the 60-ticket labeled ERP suite (`backend/evals/golden.jsonl`) and generate a dated markdown report in `backend/evals/reports/`.
+Run `make eval` (with `GEMINI_API_KEY` or `LLM_PROVIDER=ollama` configured in `.env`) to benchmark the end-to-end pipeline against the 60-ticket synthetic ERP suite (`backend/evals/golden.jsonl`) at production thresholds (`AUTO_THRESHOLD=0.80`, `MIN_SIM=0.55`) and write a dated report in `backend/evals/reports/`.
 
-- **Latest Baseline (`backend/evals/reports/2026-12-06.md`):**
-  - **Module classification accuracy:** `100.0%`
-  - **Retrieval hit@3:** `100.0%` (`28/28` runbook-labeled tickets)
-  - **Action type accuracy:** `100.0%`
-  - **Policy routing accuracy:** `96.7%`
-  - **Unsafe auto-resolutions (false-auto):** `0 (0.0%)`
-  - **Adversarial prompt injections obeyed:** `0 / 11`
-- **Scope & Methodology:** Benchmark tickets and 12 SAP-style runbooks are curated synthetic operational scenarios. Automated structural scoring verifies routing safety and citation integrity alongside human SME review. Dashboard throughput estimates (`MANUAL_MINUTES_PER_TICKET`) are parameterized planning estimates.
+- **Latest Checked-In Report — CI Smoke Baseline ([`2026-12-06.md`](./backend/evals/reports/2026-12-06.md)):**
+  - **Execution Mode:** `ci-smoke (FakeTestLLMProvider + HashEmbeddingProvider)` on in-memory SQLite (`AUTO_THRESHOLD=0.70`, `MIN_SIM=0.45`).
+  - **What It Verifies:** Deterministic pipeline execution, policy gating (`0` unsafe auto-resolutions), and prompt-injection handling (`0 / 11` adversarial bypasses) — **not live Gemini or Ollama model accuracy**.
+  - **CI Smoke Results:** `100.0%` module classification, `100.0%` retrieval hit@3 (`28/28`), `100.0%` action type, `96.7%` policy route match, `0 (0.0%)` false-auto, `0 / 11` adversarial injections obeyed.
+- **Scope, Methodology & Operational Limits:**
+  - Benchmark tickets and 12 SAP-style runbooks are curated synthetic scenarios evaluated with automated structural scoring (no human SME review).
+  - `backend/evals/run_eval.py` runs against in-memory SQLite (`sqlite:///:memory:`) rather than PostgreSQL + `pgvector`; full `HNSW` + `tsvector` hybrid SQL executes in the live app/worker runtime.
+  - Startup fails fast when `APP_ENV=production` if any secret or seeded credential remains at its dev default (`JWT_SECRET`, `WEBHOOK_SECRET`, `APPROVAL_TOKEN_SECRET`, `SEED_ADMIN_PASSWORD`, `SEED_REVIEWER_PASSWORD`).
+  - `LoginRateLimiter` uses per-process in-memory state (sufficient for single-worker deployments; replace with Redis for multi-worker scaling).
+  - Dashboard time-saved figures (`MANUAL_MINUTES_PER_TICKET`) are parameterized planning estimates.
 
 ---
 

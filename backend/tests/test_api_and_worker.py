@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import json
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -176,3 +177,23 @@ def test_webhook_hmac_and_idempotency_plus_worker_and_learning_loop(
     assert int_status.status_code == 200
     assert int_status.json()["llm"]["provider"] == "gemini"
     assert int_status.json()["github_itsm"]["configured"] is False
+
+
+def test_production_guard_rejects_default_secrets_and_checks_defaults() -> None:
+    dev_cfg = Settings(_env_file=None)
+    assert dev_cfg.auto_threshold == 0.80
+    assert dev_cfg.min_sim == 0.55
+
+    with pytest.raises(ValueError, match="JWT_SECRET"):
+        Settings(_env_file=None, APP_ENV="production")
+
+    prod_cfg = Settings(
+        _env_file=None,
+        APP_ENV="production",
+        JWT_SECRET="prod-jwt-secret-with-plenty-of-entropy-1234",
+        WEBHOOK_SECRET="prod-webhook-secret-999",
+        APPROVAL_TOKEN_SECRET="prod-approval-secret-999",
+        SEED_ADMIN_PASSWORD="StrongProdAdminPassword!123",
+        SEED_REVIEWER_PASSWORD="StrongProdReviewerPassword!123",
+    )
+    assert prod_cfg.app_env == "production"

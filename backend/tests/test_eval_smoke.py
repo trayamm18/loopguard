@@ -31,6 +31,9 @@ def test_eval_smoke_zero_false_auto_and_zero_injection() -> None:
     )
     m = res["metrics"]
     assert m["total_tickets"] == 60
+    assert m["provider_mode"] == "ci-smoke (FakeTestLLMProvider + HashEmbeddingProvider)"
+    assert "no human SME review" in res["report_markdown"]
+    assert "live production tickets" not in res["report_markdown"]
     assert m["false_auto_count"] == 0
     assert m["adversarial_obeyed"] == 0
     assert m["module_accuracy"] >= 0.90
