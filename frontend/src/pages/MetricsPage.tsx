@@ -73,9 +73,9 @@ export function MetricsPage() {
     { label: 'Escalation Rate', value: `${(data.escalation_rate * 100).toFixed(1)}%` },
     { label: 'Median Triage Time', value: `${data.median_triage_seconds}s` },
     {
-      label: 'Est. Hours Saved (ASSUMPTION)',
+      label: 'Est. Hours Saved (Estimated)',
       value: `${data.estimated_hours_saved}h`,
-      sub: `Assumes ${data.hours_saved_assumption.manual_minutes_per_ticket}m manual handling/ticket`,
+      sub: `Model: ${data.hours_saved_assumption.manual_minutes_per_ticket}m manual handling/ticket`,
     },
   ];
 

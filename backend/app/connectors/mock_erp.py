@@ -1,4 +1,4 @@
-"""Mock SAP-style ERP connector backed by in-DB fake ERP state and idempotency log."""
+"""SAP-style Sandbox ERP connector backed by in-DB stateful ERP ledger and idempotency log."""
 
 from __future__ import annotations
 
@@ -11,9 +11,9 @@ from app.db.models import AuditLog, ConnectorExecution, MockErpObject
 
 
 class MockErpConnector:
-    """In-DB mock ERP connector with strict idempotency and audit logging."""
+    """In-DB stateful sandbox ERP connector with strict idempotency and audit logging."""
 
-    name = "mock_erp"
+    name = "sandbox_erp"
 
     def __init__(self, db: Session) -> None:
         self._db = db
@@ -45,7 +45,7 @@ class MockErpConnector:
     def _audit(self, event: str, entity_id: str, details: dict[str, Any]) -> None:
         self._db.add(
             AuditLog(
-                actor="connector:mock_erp",
+                actor="connector:sandbox_erp",
                 event=event,
                 entity="connector_execution",
                 entity_id=entity_id,
@@ -55,7 +55,7 @@ class MockErpConnector:
         self._db.flush()
 
     def read(self, op: str, params: dict[str, Any]) -> dict[str, Any]:
-        """Read synthetic ERP object state (read-only)."""
+        """Read sandbox ERP object state (read-only)."""
         if op == "get_user_access":
             user_id = str(params.get("user_id", "unknown"))
             obj = self._get_or_init_object(

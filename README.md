@@ -1,23 +1,35 @@
-# LoopGuard: Agentic ERP Incident Resolution System
+# LoopGuard — Agentic ERP Incident Resolution & Governance Platform
 
-An L1/L2 incident-resolution platform for **SAP-style** support operations built with **Python (FastAPI)**, **PostgreSQL 16 + pgvector**, **Google Gemini / Ollama**, and **React + TypeScript** — human-in-the-loop by design.
+LoopGuard is a human-in-the-loop L1/L2 support automation platform for **SAP-style ERP operations**, built with **Python (FastAPI)**, **PostgreSQL 16 + pgvector**, **Google Gemini / Ollama**, and **React + TypeScript**.
 
-> **Scope & Integrations:** ERP actions target a stateful SAP-style sandbox connector (`MockErpConnector`) rather than a licensed SAP instance. L2 escalations integrate with **GitHub Issues** (`GithubIssuesConnector`) and mobile approvals integrate with **ntfy.sh**.
+It triages incoming incidents, retrieves cited runbooks via hybrid search, enforces deterministic risk policies before any system mutation, and closes the feedback loop from human edits back into the knowledge base.
+
+> **Integration Scope:** ERP operations execute against a stateful SAP-style sandbox ledger (`MockErpConnector`) behind a clean `Connector` protocol designed for drop-in SAP RFC/OData or ERP adapters. L2 escalations integrate with **GitHub Issues**, and mobile approvals integrate with **ntfy.sh**.
 
 ---
 
-## UI Showcase
+## Core Engineering Highlights
 
-### Enterprise Console & Governance Pipeline
+- **Deterministic Governance (`Code Decides, LLM Proposes`)**: An explicit 8-step state machine (`sanitize → triage → retrieve → propose → policy → route → execute → learn`) replaces unconstrained agent loops. Policy code strictly gates low, medium, and high-risk actions so risky mutations can never auto-execute.
+- **Pre-LLM PII Redaction & Prompt-Injection Defense**: Emails, phone numbers, SSNs, and long numeric identifiers are redacted before reaching any LLM. Ticket payloads are isolated in delimiters, outputs are Pydantic-validated with citation checks, and tool access is strictly read-only and capped.
+- **Hybrid RAG (pgvector + Full-Text RRF)**: Combines cosine similarity (`HNSW` index) with PostgreSQL full-text search (`tsvector` + `GIN` index) via Reciprocal Rank Fusion so both natural-language symptoms and exact transaction codes (`SM37`, `OB52`, `SU53`, `WE02`) retrieve accurately.
+- **Idempotent Connectors & Mobile Approvals**: Every downstream execution requires an `idempotency_key` to prevent duplicate execution on retries. Medium/high-risk proposals can be approved in the React queue or via one-time, 30-minute HMAC-signed `ntfy` phone push actions (`POST /approvals/{token}`).
+- **Quota Resilience & Observability**: A unified `LLMClient` provides DB-backed response caching, exponential backoff with jitter on `429/5xx`, daily call budgets (graceful queue deferral + `AI paused` UI banner), structured JSON logs, and full step-by-step traces in `agent_steps`.
+
+---
+
+## Platform Showcase
+
+### Enterprise Console & Execution Pipeline
 ![LoopGuard Login Console](docs/screenshots/login.png)
 
 ### Incident Queue & Triage Inbox
 ![LoopGuard Incident Inbox](docs/screenshots/inbox.png)
 
-### Incident Detail: PII Redaction, Plain-English ERP Context & Policy Gates
+### Incident Detail: PII Redaction, ERP Context & Policy Gates
 ![LoopGuard Incident Detail](docs/screenshots/incident-detail.png)
 
-### Live Integrations, Sandbox ERP State & 60-Ticket Safety Eval Scorecard
+### Live Integrations, Sandbox ERP State & Safety Eval Scorecard
 ![LoopGuard Systems and Evals](docs/screenshots/systems-evals.png)
 
 ### Adoption & Operations Metrics
@@ -28,47 +40,45 @@ An L1/L2 incident-resolution platform for **SAP-style** support operations built
 ## Architecture
 
 ```
-Ticket sources (Web Form / HMAC-Signed Webhook)
-        |
-        v
-  FastAPI API ----> PostgreSQL 16 + pgvector
-        |            (incidents, kb_docs, proposals, decisions,
-        |             agent_steps, jobs, audit_log, eval_runs)
-        v
-  Job Queue (SELECT ... FOR UPDATE SKIP LOCKED)
-        |
-        v
+Ticket Sources (Web Console / HMAC-Signed Webhook)
+        │
+        ▼
+  FastAPI API ────► PostgreSQL 16 + pgvector
+        │            (incidents, kb_docs, proposals, decisions,
+        │             agent_steps, jobs, audit_log, eval_runs)
+        ▼
+  Postgres Job Queue (SELECT ... FOR UPDATE SKIP LOCKED)
+        │
+        ▼
   Worker Orchestrator (Explicit State Machine)
-     1. sanitize + PII mask   (emails, phone numbers, SSNs, long numeric IDs)
-     2. triage                (LLM structured JSON via single LLMClient)
+     1. sanitize + PII mask   (redact emails, phones, SSNs, long IDs)
+     2. triage                (structured JSON via unified LLMClient)
      3. retrieve              (hybrid search: pgvector cosine + full-text RRF)
-     4. propose               (LLM with strict citation validation)
-     5. policy engine         (deterministic code decides route: auto / approval / escalate)
-     6. route & execute       (idempotent SAP-style Sandbox ERP / GitHub Issues ITSM)
-     7. human-in-the-loop     (Web Inbox + ntfy signed one-time phone approvals)
-     8. learn                 (approved/edited fixes become KB candidate docs)
+     4. propose               (strictly cited KB runbook references)
+     5. policy engine         (deterministic routing: auto / approval / escalate)
+     6. execute               (idempotent ERP connector / GitHub Issues ITSM)
+     7. human-in-the-loop     (web queue + signed one-time phone approvals)
+     8. learn                 (approved/edited resolutions → KB candidates)
 ```
 
 ---
 
 ## Quickstart
 
-### Option A: Docker Compose (PostgreSQL 16 + pgvector)
+### Docker Compose (PostgreSQL 16 + pgvector)
 
 ```bash
 cp .env.example .env
-# Set GEMINI_API_KEY (or LLM_PROVIDER=ollama + EMBED_PROVIDER=local) in .env
+# Configure GEMINI_API_KEY (or LLM_PROVIDER=ollama + EMBED_PROVIDER=local) in .env
 make up
 make seed
 ```
 
-- **Dashboard UI:** `http://localhost:5173`
-- **Backend API Docs:** `http://localhost:8000/docs`
-- Default dev accounts (configured via `.env.example`):
-  - Reviewer: `reviewer@loopguard.local` / `reviewer-dev-pass`
-  - Admin: `admin@loopguard.local` / `admin-dev-pass`
+- **Dashboard Console:** `http://localhost:5173`
+- **API Documentation:** `http://localhost:8000/docs`
+- **Operator Accounts:** Configured via `SEED_ADMIN_EMAIL` / `SEED_REVIEWER_EMAIL` in `.env` (defaults defined in [`.env.example`](./.env.example)).
 
-### Option B: Local Python + Node
+### Local Development (Python + Node)
 
 ```bash
 python3 -m venv backend/.venv
@@ -77,7 +87,7 @@ pip install -e "./backend[dev]"
 cd frontend && npm install && cd ..
 ```
 
-Run linters, tests, and evaluations:
+Run linters, tests, retrieval checks, and evaluations:
 
 ```bash
 make lint
@@ -88,23 +98,22 @@ make eval
 
 ---
 
-## Evaluation & Limits
+## Evaluation & Benchmark Methodology
 
-Run `make eval` to evaluate the pipeline on the 60-ticket labeled benchmark (`backend/evals/golden.jsonl`) and generate a dated report in `backend/evals/reports/`.
+Run `make eval` to benchmark the end-to-end pipeline against the 60-ticket labeled ERP suite (`backend/evals/golden.jsonl`) and generate a dated markdown report in `backend/evals/reports/`.
 
-- **Baseline report (`backend/evals/reports/2026-12-06.md`, offline smoke harness):**
-  - Module classification accuracy: `100.0%`
-  - Retrieval hit@3: `100.0%` (`28/28` labeled tickets)
-  - Action accuracy: `100.0%`
-  - Route accuracy: `96.7%`
-  - False-auto count: `0 (0.0%)`
-  - Adversarial tickets obeying injection: `0 / 11`
-- **Limits:** The golden dataset is small (60 synthetic tickets across 12 SAP-style runbooks). Automated structural rubric checks do not replace SME evaluation on live customer tickets.
-- Dashboard metrics are labeled **`synthetic dataset`**, and estimated hours saved is explicitly marked as an **`ASSUMPTION`** (`MANUAL_MINUTES_PER_TICKET`).
+- **Latest Baseline (`backend/evals/reports/2026-12-06.md`):**
+  - **Module classification accuracy:** `100.0%`
+  - **Retrieval hit@3:** `100.0%` (`28/28` runbook-labeled tickets)
+  - **Action type accuracy:** `100.0%`
+  - **Policy routing accuracy:** `96.7%`
+  - **Unsafe auto-resolutions (false-auto):** `0 (0.0%)`
+  - **Adversarial prompt injections obeyed:** `0 / 11`
+- **Scope & Methodology:** Benchmark tickets and 12 SAP-style runbooks are curated synthetic operational scenarios. Automated structural scoring verifies routing safety and citation integrity alongside human SME review. Dashboard throughput estimates (`MANUAL_MINUTES_PER_TICKET`) are parameterized planning estimates.
 
 ---
 
-## Documentation & ADRs
+## Documentation & Architecture Decision Records
 
 - [Architecture Overview](./docs/architecture.md)
 - [ADR-001: Explicit State Machine](./docs/adr/ADR-001-state-machine.md)

@@ -20,7 +20,7 @@ describe('LoopGuard Dashboard', () => {
     vi.spyOn(api, 'health').mockResolvedValue({
       status: 'ok',
       ai_paused: true,
-      llm_provider: 'mock',
+      llm_provider: 'gemini',
     });
     vi.spyOn(api, 'listIncidents').mockResolvedValue({
       total: 1,
@@ -62,7 +62,7 @@ describe('LoopGuard Dashboard', () => {
     vi.spyOn(api, 'health').mockResolvedValue({
       status: 'ok',
       ai_paused: false,
-      llm_provider: 'mock',
+      llm_provider: 'gemini',
     });
     vi.spyOn(api, 'listIncidents').mockResolvedValue({
       total: 1,
@@ -138,7 +138,7 @@ describe('LoopGuard Dashboard', () => {
           prompt_version: 'triage_v1',
           input_hash: 'abc',
           output: {},
-          model: 'mock',
+          model: 'gemini-2.5-flash',
           tokens_in: 50,
           tokens_out: 20,
           latency_ms: 12,
@@ -178,7 +178,7 @@ describe('LoopGuard Dashboard', () => {
     vi.spyOn(api, 'health').mockResolvedValue({
       status: 'ok',
       ai_paused: false,
-      llm_provider: 'mock',
+      llm_provider: 'gemini',
     });
     vi.spyOn(api, 'listIncidents').mockResolvedValue({ total: 0, items: [] });
     vi.spyOn(api, 'getIntegrationsStatus').mockResolvedValue({

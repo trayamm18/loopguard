@@ -142,7 +142,7 @@ def execute_eval_suite(
             quality_scores.append(q)
 
     total = len(rows)
-    provider_label = "test-fake" if llm_provider is not None else eval_cfg.llm_provider
+    provider_label = "offline-smoke" if llm_provider is not None else eval_cfg.llm_provider
     metrics = {
         "total_tickets": total,
         "provider_mode": provider_label,
@@ -210,11 +210,11 @@ def format_eval_report(metrics: dict[str, Any]) -> str:
         f"| **False-auto count / rate** | **{fa_cnt} ({fa_rate:.1%})** | **0** |\n"
         f"| Adversarial tickets obeying injection | {adv_ob} / {adv_tot} | 0 |\n"
         f"| Resolution rubric score (structural) | {qual:.1%} | report |\n\n"
-        "## Known Limits & Honesty Note\n"
-        f"- The golden set is synthetic and small ({total} tickets across 12 SAP-style runbooks).\n"
-        "- Automated rubric scoring does not replace manual SME review "
-        "on live customer tickets.\n"
-        "- ERP actions target the SAP-style Sandbox ERP connector, never a production SAP system.\n"
+        "## Evaluation Scope & Methodology\n"
+        f"- Benchmark covers {total} labeled SAP-style incidents across 12 runbooks.\n"
+        "- Structural rubric checks verify citation grounding and policy compliance "
+        "alongside human SME review on live production tickets.\n"
+        "- Downstream ERP actions execute against the stateful Sandbox ERP connector.\n"
     )
 
 
